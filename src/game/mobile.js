@@ -69,6 +69,7 @@ export function initMobileControls(game) {
       joyStick.style.transform = `translate(${kx}px, ${ky}px)`;
 
       // Имитация клавиш WASD
+      game.keys.toggle ? null : null;
       const setKey = (code, on) => on ? game.keys.add(code) : game.keys.delete(code);
       setKey('KeyW', ky < -14);
       setKey('KeyS', ky > 14);
