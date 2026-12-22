@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABYSSAL: Глубина 4547 — Подводное выживание</title>
+<meta name="theme-color" content="#041b29">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2730%27 fill=%27%23052c3d%27 stroke=%27%236ef4ff%27 stroke-width=%273%27/%3E%3Cpath d=%27M32 12 L50 48 H40 L32 33 L24 48 H14 Z%27 fill=%27%236ef4ff%27/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="game-root"></div>
+<div id="visor-overlay" aria-hidden="true"></div>
+<div id="damage-overlay" aria-hidden="true"></div>
+<div id="gas-overlay" aria-hidden="true"></div>
+<div id="flash-overlay" aria-hidden="true"></div>
+
+<!-- Loading -->
+<div id="loading-screen" class="screen loading-screen">
+  <div class="loading-inner">
+    <div class="loading-ring"></div>
+    <div class="loading-kicker">СПАСАТЕЛЬНЫЙ КОМПЬЮТЕР · КАПСУЛА №7</div>
+    <h1 class="loading-title">ГЛУБИНА <span>4547</span></h1>
+    <div class="loading-bar"><div id="loading-fill"></div></div>
+    <div id="loading-text">Сканирование биосферы планеты…</div>
+  </div>
+</div>
+
+<!-- Title -->
+<div id="title-screen" class="screen title-screen hidden">
+  <div class="title-shade"></div>
+  <div class="title-layout">
+    <div class="title-left">
+      <div class="brand-row">
+        <div id="title-logo" class="title-logo"></div>
+        <div>
+          <div class="brand-kicker">ЭКСПЕДИЦИЯ «ОДИССЕЙ» · ОРБИТА ПОТЕРЯНА</div>
+          <div class="brand-code">PLANETARY RECORD // 4547-B</div>
+        </div>
+      </div>
+      <h1 class="game-wordmark">ABYSSAL</h1>
+      <div class="game-subtitle">ГЛУБИНА 4547-Б</div>
+      <p class="title-desc">Один на планете океана. Ныряйте в светящиеся коралловые сады, исследуйте обломки корабля и древние глубины — и найдите путь наверх.</p>
+
+      <div class="mode-selector" role="group" aria-label="Режим игры">
+        <button class="mode-btn active" data-mode="survival"><span>Выживание</span><small>Классический баланс</small></button>
+        <button class="mode-btn" data-mode="freedom"><span>Свобода</span><small>Без голода и жажды</small></button>
+        <button class="mode-btn" data-mode="creative"><span>Творчество</span><small>Всё открыто и доступно</small></button>
+      </div>
+      <p id="mode-desc" class="mode-desc">Следите за кислородом, питанием и водой. Радиация, давление и хищники смертельно опасны.</p>
+
+      <div class="title-buttons">
+        <button id="btn-continue" class="btn btn-ghost hidden"><span>Продолжить экспедицию</span><small id="continue-meta"></small></button>
+        <button id="btn-start" class="btn btn-primary"><span>Начать погружение</span><kbd>Пробел</kbd></button>
+        <div class="title-secondary">
+          <button id="btn-title-help" class="btn btn-small">Как играть</button>
+          <button id="btn-title-settings" class="btn btn-small">Настройки</button>
+          <button id="btn-mute-title" class="btn btn-small">Звук: вкл.</button>
+        </div>
+      </div>
+    </div>
+    <div class="title-right-hud">
+      <div class="telemetry-line"><span class="pulse-dot"></span> АТМОСФЕРА ПРИГОДНА ДЛЯ ДЫХАНИЯ</div>
+      <div class="telemetry-sub">ОКЕАН ЭЛИЗИУМ · ТЕМП. ПОВЕРХНОСТИ 26.4°C</div>
+      <div class="telemetry-coords">ШИРОТА 04°17' N · ДОЛГОТА 118°44' E</div>
+    </div>
+  </div>
+  <div class="title-footer">
+    <span>WASD — движение · Мышь — обзор · Пробел / C — вверх / вниз · Tab — КПК · E — действие</span>
+    <span>Оригинальная игра в духе лучших underwater-survival · Three.js</span>
+  </div>
+</div>
+
+<!-- Gameplay HUD -->
+<div id="hud" class="hidden">
+  <div class="compass-wrap"><canvas id="compass" width="640" height="52"></canvas></div>
+
+  <div id="objective-card" class="hud-panel objective-card">
+    <div class="panel-eyebrow"><span class="dot-cyan"></span> ЗАДАЧА ЭКСПЕДИЦИИ</div>
+    <div id="objective-title" class="objective-title"></div>
+    <div id="objective-desc" class="objective-desc"></div>
+  </div>
+
+  <div class="top-right-stack">
+    <div id="biome-chip" class="biome-chip"><span id="biome-name">Мелководье</span><small id="biome-danger">Низкая опасность</small></div>
+    <div id="alert-strip" class="alert-strip hidden"></div>
+    <div id="toasts" class="toasts"></div>
+  </div>
+
+  <div id="biome-banner" class="biome-banner hidden">
+    <div class="biome-eyebrow">ОБНАРУЖЕН НОВЫЙ РЕГИОН</div>
+    <div id="biome-banner-name"></div>
+    <div id="biome-banner-depth"></div>
+  </div>
+
+  <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="target-panel" class="target-panel hidden">
+    <div id="target-name" class="target-name"></div>
+    <div id="target-sub" class="target-sub"></div>
+    <div class="target-progress hidden" id="target-progress-wrap"><div id="target-progress"></div></div>
+  </div>
+
+  <div id="build-bar" class="build-bar hidden">
+    <div class="build-header">СТРОИТЕЛЬ СРЕДЫ <span>[ЛКМ] установить · [R] поворот · [1–8] выбор · [B] закрыть</span></div>
+    <div id="build-cards" class="build-cards"></div>
+  </div>
+
+  <div class="bottom-left">
+    <div id="base-badge" class="base-badge hidden">ГЕРМЕТИЧНО · ПОДПИТКА КИСЛОРОДОМ</div>
+    <div id="vehicle-panel" class="vehicle-panel hud-panel hidden">
+      <div class="vp-title">НЕРЕИДА <span id="vp-mode">ВНЕШНИЙ ОБЗОР [V]</span></div>
+      <div class="vp-row"><span>Корпус</span><div class="bar tiny"><i id="vp-hull" class="fill-green"></i></div><b id="vp-hull-t">100%</b></div>
+      <div class="vp-row"><span>Энергия</span><div class="bar tiny"><i id="vp-power" class="fill-cyan"></i></div><b id="vp-power-t">100%</b></div>
+      <div class="vp-meta"><span id="vp-depth-rating">Глубина: 0 / 300 м</span><span id="vp-speed">0 м/с</span></div>
+      <div class="vp-hint">[E] покинуть · [Shift] форсаж · [F] периметр · [L] фары</div>
+    </div>
+    <div id="vitals" class="vitals hud-panel">
+      <div class="vital" data-stat="health"><span class="v-ic" id="vic-health"></span><div class="bar"><i id="bar-health" class="fill-red"></i></div><b id="val-health">100</b></div>
+      <div class="vital" data-stat="hunger"><span class="v-ic" id="vic-hunger"></span><div class="bar"><i id="bar-hunger" class="fill-amber"></i></div><b id="val-hunger">100</b></div>
+      <div class="vital" data-stat="thirst"><span class="v-ic" id="vic-thirst"></span><div class="bar"><i id="bar-thirst" class="fill-blue"></i></div><b id="val-thirst">100</b></div>
+      <div class="vital-sub"><span id="val-temp">24°C</span><span id="val-rad">РАДИАЦИЯ 0%</span></div>
+    </div>
+  </div>
+
+  <div class="bottom-center">
+    <div id="radio-banner" class="radio-banner hidden">
+      <div class="radio-wave"><span></span><span></span><span></span><span></span><span></span></div>
+      <div><div id="radio-speaker" class="radio-speaker">КПК</div><div id="radio-text" class="radio-text"></div></div>
+    </div>
+    <div class="o2-row">
+      <div id="o2-dial" class="o2-dial">
+        <svg viewBox="0 0 100 100"><circle class="o2-bg" cx="50" cy="50" r="42"/><circle id="o2-ring" class="o2-ring" cx="50" cy="50" r="42"/></svg>
+        <div class="o2-center"><strong id="o2-val">45</strong><small>O₂</small></div>
+      </div>
+      <div class="depth-readout">
+        <div class="depth-label">ГЛУБИНА</div>
+        <div class="depth-val"><span id="depth-val">0.0</span><small> м</small></div>
+        <div id="pressure-warn" class="pressure-warn hidden">ПРЕДЕЛ ДАВЛЕНИЯ</div>
+      </div>
+    </div>
+    <div id="hotbar" class="hotbar"></div>
+    <div class="quick-hints"><span>[Tab] КПК</span><span>[E] Действие</span><span>[F] Фонарь</span><span>[B] Стройка</span><span>[M] Звук</span></div>
+  </div>
+
+  <div class="bottom-right">
+    <div id="tool-chip" class="tool-chip">Выживательный нож <span>1/6</span></div>
+    <div class="key-mini">[ЛКМ] использовать · [ПКМ/R] сканер</div>
+  </div>
+
+  <div id="sonar-wrap" class="sonar-wrap hidden"><canvas id="sonar-canvas" width="200" height="200"></canvas></div>
+</div>
+
+<!-- PDA -->
+<div id="pda-modal" class="modal pda-modal hidden">
+  <div class="pda-shell">
+    <div class="pda-topbar">
+      <div class="pda-brand">КПК <span>// ПЕРСОНАЛЬНЫЙ ЦИФРОВОЙ АССИСТЕНТ</span></div>
+      <div class="pda-status"><span id="pda-coords"></span><span id="pda-time"></span><span id="pda-mode-badge">ВЫЖИВАНИЕ</span></div>
+      <button id="pda-close" class="icon-btn" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="pda-body">
+      <nav class="pda-nav">
+        <button class="pda-tab active" data-tab="inventory">Инвентарь <small id="inv-count-badge">0</small></button>
+        <button class="pda-tab" data-tab="craft">Фабрикатор <small id="craft-badge"></small></button>
+        <button class="pda-tab" data-tab="databank">База данных <small id="db-count-badge">0</small></button>
+        <button class="pda-tab" data-tab="map">Карта</button>
+        <button class="pda-tab" data-tab="journal">Журнал</button>
+        <div class="pda-nav-foot">
+          <button id="pda-save-btn" class="btn btn-small btn-cyan">Сохранить</button>
+          <div class="pda-tip">Сохранение хранится локально в этом браузере.</div>
+        </div>
+      </nav>
+      <div id="pda-content" class="pda-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pause-modal" class="modal center-modal hidden">
+  <div class="menu-card">
+    <div class="menu-kicker">СИСТЕМА НА ПАУЗЕ</div>
+    <h2>Экспедиция приостановлена</h2>
+    <button id="btn-resume" class="btn btn-primary">Продолжить</button>
+    <button id="btn-pause-pda" class="btn">Открыть КПК</button>
+    <button id="btn-pause-save" class="btn">Сохранить игру</button>
+    <button id="btn-pause-settings" class="btn">Настройки и графика</button>
+    <button id="btn-pause-help" class="btn">Управление и советы</button>
+    <button id="btn-restart" class="btn btn-danger-ghost">Начать заново</button>
+    <button id="btn-quit-title" class="btn btn-ghost">Выйти в главное меню</button>
+  </div>
+</div>
+
+<!-- Settings -->
+<div id="settings-modal" class="modal center-modal hidden">
+  <div class="menu-card settings-card">
+    <div class="menu-kicker">ПАРАМЕТРЫ СИСТЕМЫ</div>
+    <h2>Настройки</h2>
+    <label class="setting-row"><span>Качество графики</span>
+      <select id="set-quality"><option value="low">Низкое · максимум FPS</option><option value="medium">Среднее</option><option value="high">Высокое · Bloom + тени</option><option value="ultra">Ультра</option></select>
+    </label>
+    <label class="setting-row"><span>Громкость звука</span><input id="set-volume" type="range" min="0" max="1" step="0.05"></label>
+    <label class="setting-row"><span>Чувствительность мыши</span><input id="set-sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+    <label class="setting-row"><span>Поле зрения (FOV)</span><input id="set-fov" type="range" min="60" max="105" step="1"></label>
+    <label class="setting-row"><span>Время суток (только в игре)</span>
+      <select id="set-time"><option value="">Не менять</option><option value="0.46">Яркий полдень</option><option value="0.71">Золотой закат</option><option value="0.95">Ночь и биолюминесценция</option></select>
+    </label>
+    <label class="setting-row check-row"><span>Инверсия вертикального обзора</span><input id="set-invert" type="checkbox"></label>
+    <label class="setting-row check-row"><span>Беззвучный режим</span><input id="set-mute" type="checkbox"></label>
+    <div class="settings-actions">
+      <button id="btn-settings-back" class="btn btn-primary">Готово</button>
+      <button id="btn-wipe-save" class="btn btn-ghost">Удалить сохранение</button>
+    </div>
+  </div>
+</div>
+
+<!-- Help -->
+<div id="help-modal" class="modal center-modal hidden">
+  <div class="menu-card help-card">
+    <div class="menu-kicker">РУКОВОДСТВО ПО ВЫЖИВАНИЮ</div>
+    <h2>Управление</h2>
+    <div class="controls-grid">
+      <div><kbd>W A S D</kbd><span>Движение в направлении взгляда</span></div>
+      <div><kbd>Мышь / Стрелки</kbd><span>Обзор (клик по миру захватывает курсор)</span></div>
+      <div><kbd>Пробел / C</kbd><span>Вверх / вниз под водой</span></div>
+      <div><kbd>Shift</kbd><span>Рывок (быстрее тратит кислород)</span></div>
+      <div><kbd>ЛКМ</kbd><span>Удар ножом / использовать предмет / поставить модуль</span></div>
+      <div><kbd>ПКМ или R</kbd><span>Удерживать для сканирования цели (со сканером)</span></div>
+      <div><kbd>E</kbd><span>Собрать, поймать, войти в капсулу / «Нереиду», использовать</span></div>
+      <div><kbd>1–6 / Q</kbd><span>Выбор предмета на поясе</span></div>
+      <div><kbd>Tab</kbd><span>КПК: инвентарь, крафт, база данных, карта</span></div>
+      <div><kbd>B</kbd><span>Строитель среды (после крафта)</span></div>
+      <div><kbd>F</kbd><span>Фонарь / защитный периметр в «Нереиде»</span></div>
+      <div><kbd>V</kbd><span>Вид из кабины / снаружи в «Нереиде»</span></div>
+      <div><kbd>Esc / P</kbd><span>Пауза</span></div>
+    </div>
+    <div class="tips-box">
+      <b>С чего начать:</b> соберите блестящий титановый лом и кварц вокруг капсулы. Разбивайте известняк (медь и титан), срезайте водоросли (силикон) и кораллы (вода и аптечки). Отсканируйте 2 оранжевых фрагмента в лесу водорослей на юге — откроется субмарина «Нереида». На северо-западе дымится «Одиссей», а на юге в глубоком кратере спрятана база Древних.
+    </div>
+    <button id="btn-help-close" class="btn btn-primary">Понятно</button>
+  </div>
+</div>
+
+<!-- Death -->
+<div id="death-screen" class="screen end-screen death-screen hidden">
+  <div class="end-card">
+    <div class="end-kicker danger">СИГНАЛ ЖИЗНЕОБЕСПЕЧЕНИЯ ПОТЕРЯН</div>
+    <h2>Вы погибли</h2>
+    <p id="death-cause">Причина: недостаток кислорода</p>
+    <div id="death-stats" class="end-stats"></div>
+    <p class="end-note">Спасательная система капсулы №7 клонировала слепок сознания. Большая часть снаряжения сохранена, часть руды осталась на месте гибели.</p>
+    <button id="btn-respawn" class="btn btn-primary">Пробудиться в капсуле</button>
+    <button id="btn-death-restart" class="btn btn-ghost">Новая экспедиция</button>
+  </div>
+</div>
+
+<!-- Victory -->
+<div id="victory-screen" class="screen end-screen victory-screen hidden">
+  <div class="end-card">
+    <div class="end-kicker">ВЫХОД НА НИЗКУЮ ОРБИТУ ПОДТВЕРЖДЁН</div>
+    <h2>Вы сбежали с планеты 4547&#8209;Б</h2>
+    <p>Ракета «Нептун» пробила облака. Внизу остаётся бескрайний бирюзовый океан, светящиеся леса и тайны Древних.</p>
+    <div id="victory-stats" class="end-stats"></div>
+    <button id="btn-continue-sandbox" class="btn btn-primary">Вернуться в океан (свободная игра)</button>
+    <button id="btn-victory-new" class="btn btn-ghost">Новая экспедиция</button>
+  </div>
+</div>
+
+<div id="cinema-bars" class="cinema-bars hidden">
+  <div class="cbar top"></div>
+  <div class="cbar bot"></div>
+  <div id="cinema-text" class="cinema-text"></div>
+</div>
+
+<script type="module" src="./src/scene.js"></script>
+</body>
+</html>
